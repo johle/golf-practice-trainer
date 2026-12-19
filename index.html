@@ -64,6 +64,9 @@ textarea{width:100%;min-height:180px;font:15px/1.5 Inter,sans-serif;border-radiu
 .bds{display:flex;flex-wrap:wrap;gap:0 16px}
 #live{display:inline-block;font-size:13px;margin:0 0 6px;padding:3px 10px;border-radius:99px;background:var(--tint)}#live.bad{color:var(--acc)}
 [hidden]{display:none!important}
+.mecard{margin:14px 0 12px;padding:16px;border-radius:16px;background:var(--sea);color:#fff}.mecard .lab{opacity:.85;font-size:14px}.mecard .big{font-size:44px;margin:2px 0 10px}.mecard p{margin:8px 0 0}.mecard .muted{color:#fff;opacity:.8}
+.vbtn{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 16px;border-radius:12px;background:#008cff;color:#fff!important;font-weight:700;text-decoration:none;text-align:center}
+.vbtn.sm{margin-top:10px;min-height:44px}
 .sec{padding-top:26px}
 </style>
 </head>
@@ -145,6 +148,10 @@ function calc(){
 
 function row(a,b,c){return `<div class="ln${c?' t':''}"><span>${a}</span><span>${b}</span></div>`}
 const nameOf=id=>(seats.find(s=>s.id===id)||{}).name||'';
+const handleOf=()=>String(settings.handle||'').replace(/^@/,'').replace(/[^A-Za-z0-9_-]/g,'');
+const isPayer=p=>!!settings.payer&&p.name.trim().toLowerCase()===String(settings.payer).trim().toLowerCase();
+const memo=n=>'Flemmer bday dinner at Mariela 12/18 - '+n;
+const vlink=(c,n)=>'https://venmo.com/'+handleOf()+'?txn=pay&amount='+(c/100).toFixed(2)+'&note='+encodeURIComponent(memo(n));
 
 function paintHero(){
   const n=seats.length||9,pay=seats.filter(p=>!p.bday).length||n;
@@ -174,9 +181,13 @@ function paintItems(){
 
 function paintOwe(){
   const {R,cover,n}=calc(),P=seats;
-  const h=String(settings.handle||'').replace(/[^A-Za-z0-9_-]/g,'');
+  const h=handleOf();
   const who=esc(settings.payer||'the organizer');
-  const pay=h?`Send your share to ${who} on Venmo: <a href="https://venmo.com/u/${h}">@${h}</a>`:`Send your share to ${who}.`;
+  let pay=h?`Pay ${who} on Venmo at <a href="https://venmo.com/${h}">@${h}</a>. The buttons below fill in your amount and memo.`:`Send your share to ${who}. One-tap Venmo buttons show up once the Venmo username is added in Table settings.`;
+  const mp=seats.find(p=>p.id===me);
+  if(mp){const r=R[mp.id],free=mp.bday&&cover;
+    pay=`<div class="mecard"><div class="lab">${esc(mp.name)}, you owe</div><div class="big">${free||isPayer(mp)?'$0':fmt(r.owe)}</div>`+
+    (free?`<p>Happy birthday! The table has you covered.</p>`:isPayer(mp)?`<p>You paid the bill, so this is what everyone sends you.</p>`:h?`<a class="vbtn" href="${vlink(r.owe,mp.name)}">Pay ${who} ${fmt(r.owe)} on Venmo</a><p class="muted">Memo: ${esc(memo(mp.name))}</p>`:`<p class="muted">Send it to ${who}. The Venmo button turns on once the username is in Table settings.</p>`)+`</div>`+pay}
   const rows=P.map(p=>{
     const r=R[p.id],free=p.bday&&cover;let b='';
     if(free){b=row('Their tab with tax and gratuity',fmt(r.sub*TOT/SUB))+row('Covered by the rest of the table','$0.00',1)}
@@ -186,6 +197,8 @@ function paintOwe(){
       if(r.bd)b+=row('Share of the birthday tab',fmt(r.bd));
       b+=row('Tax and 20% gratuity',fmt(r.owe-r.sub-r.bd));
       b+=row('Owes',fmt(r.owe),1);
+      if(isPayer(p))b+='<p class="muted" style="margin:8px 0 0">Paid the bill.</p>';
+      else if(h)b+=`<a class="vbtn sm" href="${vlink(r.owe,p.name)}">Pay ${fmt(r.owe)} on Venmo</a>`;
     }
     return `<details data-id="${p.id}"${open.has(p.id)?' open':''}><summary><span class="nm">${esc(p.name)}${p.bday?'<span class="tag">Birthday</span>':''}${p.id===me?' <span class="muted">(you)</span>':''}</span><span class="amt">${free?'$0':fmt(r.owe)}</span></summary><div class="bd">${b}</div></details>`;
   }).join('');
@@ -209,9 +222,9 @@ function paint(){
 }
 
 function summary(){
-  const {R,cover}=calc();const h=String(settings.handle||'').replace(/[^A-Za-z0-9_-]/g,'');
+  const {R,cover}=calc();const h=handleOf();
   const L=seats.map(p=>p.name+': '+(p.bday&&cover?'$0 (happy birthday!)':fmt(R[p.id].owe)));
-  return ['Mariela, Fri Dec 18: '+fmt(TOT)+' total (20% gratuity already included)','Claim what you ordered: '+location.origin+location.pathname,'',...L,'',h?'Venmo '+(settings.payer||'me')+': @'+h:'Pay '+(settings.payer||'me')].join('\n');
+  return ['Mariela, Fri Dec 18: '+fmt(TOT)+' total (20% gratuity already included)','Claim what you ordered: '+location.origin+location.pathname,'',...L,'',h?'Venmo '+(settings.payer||'me')+' @'+h+'. Open the link, tap your name, and hit the Venmo button to pay with the memo filled in.':'Pay '+(settings.payer||'me')].join('\n');
 }
 
 async function write(fn){busy.add(fn);try{await fn()}catch(e){status('That didn\u2019t save. Check your connection and try again.',1)}finally{busy.delete(fn);last='';load()}}
